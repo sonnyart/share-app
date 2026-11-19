@@ -129,6 +129,12 @@ export default function HomeScreen() {
             onOpenCalendar={() => router.push("/calendar")}
             onOpenWish={() => router.push("/wish")}
           />
+          {adding ? (
+            <View style={styles.uploadingBanner}>
+              <ActivityIndicator size="small" color="#ffffff" />
+              <Text style={styles.uploadingText}>사진 업로드 중...</Text>
+            </View>
+          ) : null}
           <View style={styles.grid}>
             {groupPhotos(photos).map((group) => {
               const thumb = group.photos[0];
@@ -389,6 +395,24 @@ const styles = StyleSheet.create({
   scrollContent: {
     flexGrow: 1,
     paddingBottom: 32,
+  },
+  uploadingBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    alignSelf: "center",
+    backgroundColor: "rgba(0, 0, 0, 0.35)",
+    borderRadius: 999,
+    paddingVertical: 10,
+    paddingHorizontal: 18,
+    marginHorizontal: 16,
+    marginBottom: 12,
+  },
+  uploadingText: {
+    color: "#ffffff",
+    fontSize: 14,
+    fontWeight: "700",
   },
   grid: {
     flexDirection: "row",

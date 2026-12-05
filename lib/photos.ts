@@ -6,6 +6,7 @@ import { Platform } from "react-native";
 
 import { supabase } from "@/lib/supabase";
 import type { PhotoGroup, PhotoMemory } from "@/lib/types";
+import { parseGpsFromBuffer } from "@/lib/exifGps";
 import { openWebPhotoPicker, openWebPhotoPickerOne } from "@/lib/webPicker";
 
 /** 사진 전체 목록 (최신순) */
@@ -146,13 +147,35 @@ async function reverseGeocodeText(
   }
 }
 
+function toDmsDecimal(parts: number[]): number | null {
+  if (parts.length < 3 || !parts.every((n) => Number.isFinite(n))) {
+    return null;
+  }
+
+  return parts[0] + parts[1] / 60 + parts[2] / 3600;
+}
+
 function getGpsNumber(value: any): number | null {
   if (typeof value === "number") {
-    return value;
+    return Number.isFinite(value) ? value : null;
+  }
+
+  if (typeof value === "string") {
+    const parts = value
+      .split(/[,\s]+/)
+      .map((part) => Number(part))
+      .filter((n) => Number.isFinite(n));
+
+    if (parts.length >= 3) {
+      return toDmsDecimal(parts.slice(0, 3));
+    }
+
+    const single = Number(value);
+    return Number.isFinite(single) ? single : null;
   }
 
   if (Array.isArray(value) && value.length >= 3) {
-    return value[0] + value[1] / 60 + value[2] / 3600;
+    return toDmsDecimal(value.slice(0, 3).map((part: any) => Number(part)));
   }
 
   return null;
@@ -225,19 +248,27 @@ async function getPhotoDate(
   return getPhotoDateFromExif(exif);
 }
 
-/** 사진 GPS 좌표를 장소명으로. 네이티브는 asset.exif, 웹은 파일 바이트(exifr). GPS 없거나 (0,0)이면 null */
+/** 사진 GPS 좌표를 장소명으로. 파일 바이트(JPEG) → 웹 exifr → asset.exif 순. GPS 없거나 (0,0)이면 null */
 async function getPhotoLocationText(
   exif: any,
   arrayBuffer: ArrayBuffer
 ): Promise<string | null> {
-  let latitude: number | null;
-  let longitude: number | null;
+  let latitude: number | null = null;
+  let longitude: number | null = null;
 
-  if (Platform.OS === "web") {
+  // 1) 파일 바이트에서 직접 GPS 파싱 (JPEG). 웹/네이티브 공통으로 가장 정확.
+  const fromFile = parseGpsFromBuffer(arrayBuffer);
+
+  if (fromFile) {
+    latitude = fromFile.latitude;
+    longitude = fromFile.longitude;
+  } else if (Platform.OS === "web") {
+    // 2) 웹은 HEIC/PNG 등 다른 포맷도 exifr 로 시도
     const gps = await readGpsFromFile(arrayBuffer);
     latitude = gps?.latitude ?? null;
     longitude = gps?.longitude ?? null;
   } else {
+    // 3) 네이티브 fallback: asset.exif
     latitude = getGpsNumber(exif?.GPSLatitude);
     longitude = getGpsNumber(exif?.GPSLongitude);
 

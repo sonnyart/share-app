@@ -21,7 +21,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { fontFamily, palette } from "@/constants/theme";
 import { daysSince, formatKoreanDate, isValidDateStr, todayStr } from "@/lib/dates";
 import { showAlert } from "@/lib/dialog";
-import { addPhotos, groupPhotos, loadPhotos, NO_LOCATION } from "@/lib/photos";
+import { groupPhotos, loadPhotos, NO_LOCATION, pickPhotos, uploadPhotoAssets } from "@/lib/photos";
+import type { PickedAsset } from "@/lib/photos";
 import { getStartDate, setStartDate } from "@/lib/storage";
 import type { PhotoMemory } from "@/lib/types";
 
@@ -38,6 +39,9 @@ export default function HomeScreen() {
   const [photos, setPhotos] = useState<PhotoMemory[]>([]);
   const [adding, setAdding] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [pendingAssets, setPendingAssets] = useState<PickedAsset[]>([]);
+  const [previewIndex, setPreviewIndex] = useState(0);
+  const [previewVisible, setPreviewVisible] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -65,12 +69,31 @@ export default function HomeScreen() {
     if (adding) {
       return;
     }
+    try {
+      const assets = await pickPhotos();
+      if (assets.length > 0) {
+        setPendingAssets(assets);
+        setPreviewIndex(0);
+        setPreviewVisible(true);
+      }
+    } catch (error) {
+      showAlert(
+        "사진 추가 오류",
+        error instanceof Error ? error.message : "알 수 없는 오류"
+      );
+    }
+  }
+
+  async function handleUploadPending() {
+    if (adding || pendingAssets.length === 0) {
+      return;
+    }
+    setPreviewVisible(false);
     setAdding(true);
     try {
-      const added = await addPhotos();
-      if (added.length > 0) {
-        setPhotos(await loadPhotos());
-      }
+      await uploadPhotoAssets(pendingAssets);
+      setPhotos(await loadPhotos());
+      setPendingAssets([]);
     } catch (error) {
       showAlert(
         "사진 추가 오류",
@@ -185,6 +208,80 @@ export default function HomeScreen() {
           setPickerVisible(false);
         }}
       />
+
+      <Modal
+        visible={previewVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPreviewVisible(false)}>
+        <View style={styles.previewBackdrop}>
+          <View style={styles.previewHeader}>
+            <Pressable
+              onPress={() => {
+                setPreviewVisible(false);
+                setPendingAssets([]);
+              }}
+              hitSlop={8}>
+              <Ionicons name="close" size={26} color="#ffffff" />
+            </Pressable>
+            <Text style={styles.previewTitle}>
+              사진 미리보기
+              {pendingAssets.length > 0 ? ` (${pendingAssets.length}장)` : ""}
+            </Text>
+            <Pressable
+              onPress={handleUploadPending}
+              hitSlop={8}
+              style={styles.previewUploadBtn}>
+              <Text style={styles.previewUploadText}>올리기</Text>
+            </Pressable>
+          </View>
+
+          <View style={styles.previewStage}>
+            {pendingAssets[previewIndex] ? (
+              <Image
+                source={{ uri: pendingAssets[previewIndex].uri }}
+                style={styles.previewImage}
+                contentFit="contain"
+              />
+            ) : null}
+            {previewIndex === 0 ? (
+              <View style={styles.previewMainBadge}>
+                <Text style={styles.previewMainBadgeText}>메인</Text>
+              </View>
+            ) : null}
+          </View>
+
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.previewThumbs}>
+            {pendingAssets.map((asset, i) => (
+              <Pressable
+                key={`${asset.uri}-${i}`}
+                onPress={() => setPreviewIndex(i)}
+                style={[
+                  styles.previewThumbWrap,
+                  i === previewIndex && styles.previewThumbWrapActive,
+                ]}>
+                <Image
+                  source={{ uri: asset.uri }}
+                  style={styles.previewThumb}
+                  contentFit="cover"
+                />
+                {i === 0 ? (
+                  <View style={styles.previewThumbMain}>
+                    <Text style={styles.previewThumbMainText}>메인</Text>
+                  </View>
+                ) : null}
+              </Pressable>
+            ))}
+          </ScrollView>
+
+          <Text style={styles.previewHint}>
+            첫 번째 사진이 메인(커버) 사진이 됩니다
+          </Text>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -413,6 +510,98 @@ const styles = StyleSheet.create({
     color: "#ffffff",
     fontSize: 14,
     fontWeight: "700",
+  },
+  previewBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(0, 0, 0, 0.95)",
+  },
+  previewHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 16,
+    paddingTop: 52,
+    paddingBottom: 12,
+  },
+  previewTitle: {
+    color: "#ffffff",
+    fontSize: 16,
+    fontWeight: "800",
+  },
+  previewUploadBtn: {
+    backgroundColor: palette.accent,
+    borderRadius: 999,
+    paddingVertical: 8,
+    paddingHorizontal: 18,
+  },
+  previewUploadText: {
+    color: palette.accentDark,
+    fontSize: 15,
+    fontWeight: "800",
+  },
+  previewStage: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 12,
+  },
+  previewImage: {
+    width: "100%",
+    height: "100%",
+  },
+  previewMainBadge: {
+    position: "absolute",
+    top: 12,
+    left: 20,
+    backgroundColor: palette.accent,
+    borderRadius: 999,
+    paddingVertical: 5,
+    paddingHorizontal: 12,
+  },
+  previewMainBadgeText: {
+    color: palette.accentDark,
+    fontSize: 13,
+    fontWeight: "800",
+  },
+  previewThumbs: {
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  previewThumbWrap: {
+    width: 64,
+    height: 64,
+    borderRadius: 10,
+    overflow: "hidden",
+    borderWidth: 2,
+    borderColor: "transparent",
+  },
+  previewThumbWrapActive: {
+    borderColor: "#ffffff",
+  },
+  previewThumb: {
+    width: "100%",
+    height: "100%",
+  },
+  previewThumbMain: {
+    position: "absolute",
+    bottom: 0,
+    left: 0,
+    right: 0,
+    backgroundColor: "rgba(0, 0, 0, 0.55)",
+    paddingVertical: 2,
+    alignItems: "center",
+  },
+  previewThumbMainText: {
+    color: "#ffffff",
+    fontSize: 9,
+    fontWeight: "800",
+  },
+  previewHint: {
+    color: "rgba(255, 255, 255, 0.7)",
+    fontSize: 13,
+    textAlign: "center",
+    paddingBottom: 28,
   },
   grid: {
     flexDirection: "row",

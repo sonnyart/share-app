@@ -108,7 +108,11 @@ export default function PhotoDetailScreen() {
           return;
         }
         const matching = data.filter((p) => p.group_id === id || p.id === id);
-        setPhotos(matching.length > 0 ? matching : data);
+        // 그리드 커버와 같은 순서(선택한 순서)로 보여줘야 첫 사진이 메인으로 보인다
+        const ordered = [...matching].sort((a, b) =>
+          (a.created_at ?? "").localeCompare(b.created_at ?? "")
+        );
+        setPhotos(ordered.length > 0 ? ordered : data);
         setIndex(0);
       })
       .catch((error) => {

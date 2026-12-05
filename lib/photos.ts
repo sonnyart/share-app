@@ -6,6 +6,7 @@ import { Platform } from "react-native";
 
 import { supabase } from "@/lib/supabase";
 import type { PhotoGroup, PhotoMemory } from "@/lib/types";
+import { openWebPhotoPicker, openWebPhotoPickerOne } from "@/lib/webPicker";
 
 /** 사진 전체 목록 (최신순) */
 export async function loadPhotos(): Promise<PhotoMemory[]> {
@@ -183,6 +184,47 @@ async function readGpsFromFile(
   }
 }
 
+/** 웹에서 파일 바이트의 촬영일(EXIF) 읽기 → "2024.1.5" 형식. 없으면 null */
+async function readDateFromFile(arrayBuffer: ArrayBuffer): Promise<string | null> {
+  try {
+    const mod: any = await import("exifr");
+    const parseFn = mod.parse ?? mod.default?.parse;
+    if (typeof parseFn !== "function") {
+      return null;
+    }
+
+    const tags = ["DateTimeOriginal", "CreateDate", "DateTimeDigitized"];
+    const data = await parseFn(arrayBuffer, tags);
+    const raw = data?.DateTimeOriginal ?? data?.CreateDate ?? data?.DateTimeDigitized;
+
+    if (!raw) {
+      return null;
+    }
+
+    const date = raw instanceof Date ? raw : new Date(raw);
+
+    if (Number.isNaN(date.getTime())) {
+      return null;
+    }
+
+    return formatPhotoDate(date);
+  } catch {
+    return null;
+  }
+}
+
+/** 사진의 촬영일. 네이티브는 asset.exif, 웹은 파일 바이트에서 읽고, 없으면 오늘 날짜 */
+async function getPhotoDate(
+  exif: any,
+  arrayBuffer: ArrayBuffer
+): Promise<string> {
+  if (Platform.OS === "web") {
+    return (await readDateFromFile(arrayBuffer)) ?? formatPhotoDate(new Date());
+  }
+
+  return getPhotoDateFromExif(exif);
+}
+
 /** 사진 GPS 좌표를 장소명으로. 네이티브는 asset.exif, 웹은 파일 바이트(exifr). GPS 없거나 (0,0)이면 null */
 async function getPhotoLocationText(
   exif: any,
@@ -236,6 +278,12 @@ export type PickedAsset = ImagePicker.ImagePickerAsset;
 
 /** 사진 선택만 (업로드 X). 취소 시 빈 배열 */
 export async function pickPhotos(): Promise<PickedAsset[]> {
+  // 웹(아이폰 Safari)은 expo-image-picker의 합성 클릭이 씹히므로 직접 만든 input 사용
+  if (Platform.OS === "web") {
+    const picked = await openWebPhotoPicker(MAX_PHOTOS);
+    return picked as unknown as PickedAsset[];
+  }
+
   const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
 
   if (permission.status !== "granted") {
@@ -286,7 +334,7 @@ export async function uploadPhotoAssets(
       .getPublicUrl(filePath);
 
     const imageUrl = publicUrlData.publicUrl;
-    const photoDate = getPhotoDateFromExif(asset.exif);
+    const photoDate = await getPhotoDate(asset.exif, arrayBuffer);
     const exifLocation = await getPhotoLocationText(asset.exif, arrayBuffer);
     const location = exifLocation ?? NO_LOCATION;
 
@@ -323,23 +371,38 @@ export async function addPhotos(): Promise<PhotoMemory[]> {
 
 /** 사진 한 장을 다른 사진으로 교체 (같은 id 유지, 새 파일 업로드 + 기존 파일 삭제). 취소 시 null */
 export async function replacePhoto(photo: PhotoMemory): Promise<PhotoMemory | null> {
-  const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+  let asset: PickedAsset | null = null;
 
-  if (permission.status !== "granted") {
-    throw new Error("사진 접근 권한이 필요해요.");
+  if (Platform.OS === "web") {
+    const picked = await openWebPhotoPickerOne();
+    if (!picked) {
+      return null;
+    }
+    asset = picked as unknown as PickedAsset;
+  } else {
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+
+    if (permission.status !== "granted") {
+      throw new Error("사진 접근 권한이 필요해요.");
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ["images"],
+      quality: 0.8,
+      exif: true,
+    });
+
+    if (result.canceled) {
+      return null;
+    }
+
+    asset = result.assets[0];
   }
 
-  const result = await ImagePicker.launchImageLibraryAsync({
-    mediaTypes: ["images"],
-    quality: 0.8,
-    exif: true,
-  });
-
-  if (result.canceled) {
+  if (!asset) {
     return null;
   }
 
-  const asset = result.assets[0];
   const arrayBuffer = await readFileAsArrayBuffer(asset.uri);
   const filePath = `${Date.now()}-replace.jpg`;
 
@@ -359,7 +422,7 @@ export async function replacePhoto(photo: PhotoMemory): Promise<PhotoMemory | nu
     .getPublicUrl(filePath);
 
   const imageUrl = publicUrlData.publicUrl;
-  const photoDate = getPhotoDateFromExif(asset.exif);
+  const photoDate = await getPhotoDate(asset.exif, arrayBuffer);
   const exifLocation = await getPhotoLocationText(asset.exif, arrayBuffer);
   const location = exifLocation ?? NO_LOCATION;
 

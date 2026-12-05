@@ -32,7 +32,13 @@ export function groupPhotos(photos: PhotoMemory[]): PhotoGroup[] {
     map.set(key, list);
   }
 
-  return [...map.entries()].map(([key, list]) => ({ key, photos: list }));
+  return [...map.entries()].map(([key, list]) => ({
+    key,
+    // 업로드(선택) 순서대로 정렬 → 첫 번째 사진이 그룹의 메인(커버) 사진
+    photos: [...list].sort((a, b) =>
+      (a.created_at ?? "").localeCompare(b.created_at ?? "")
+    ),
+  }));
 }
 
 /** group_id 컬럼이 uuid 타입이라, 유효한 UUID v4를 생성해야 함 */
@@ -226,7 +232,10 @@ async function readFileAsArrayBuffer(uri: string): Promise<ArrayBuffer> {
 /** 사진 선택 → Storage 업로드 → DB 저장. 최대 10장, 취소 시 빈 배열 반환 */
 const MAX_PHOTOS = 10;
 
-export async function addPhotos(): Promise<PhotoMemory[]> {
+export type PickedAsset = ImagePicker.ImagePickerAsset;
+
+/** 사진 선택만 (업로드 X). 취소 시 빈 배열 */
+export async function pickPhotos(): Promise<PickedAsset[]> {
   const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
 
   if (permission.status !== "granted") {
@@ -245,7 +254,13 @@ export async function addPhotos(): Promise<PhotoMemory[]> {
     return [];
   }
 
-  const assets = result.assets.slice(0, MAX_PHOTOS);
+  return result.assets.slice(0, MAX_PHOTOS);
+}
+
+/** 선택된 사진들을 한 그룹으로 업로드 (선택 순서 유지) */
+export async function uploadPhotoAssets(
+  assets: PickedAsset[]
+): Promise<PhotoMemory[]> {
   const groupId = genId();
   const added: PhotoMemory[] = [];
 
@@ -295,6 +310,15 @@ export async function addPhotos(): Promise<PhotoMemory[]> {
   }
 
   return added;
+}
+
+/** 사진 선택 → 바로 업로드 (미리보기 없는 단순 흐름). 취소 시 빈 배열 */
+export async function addPhotos(): Promise<PhotoMemory[]> {
+  const assets = await pickPhotos();
+  if (assets.length === 0) {
+    return [];
+  }
+  return uploadPhotoAssets(assets);
 }
 
 /** 사진 한 장을 다른 사진으로 교체 (같은 id 유지, 새 파일 업로드 + 기존 파일 삭제). 취소 시 null */

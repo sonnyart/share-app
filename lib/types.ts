@@ -5,6 +5,7 @@ export type PhotoMemory = {
   date: string;
   location: string;
   group_id?: string | null;
+  created_at?: string;
 };
 
 export type PhotoGroup = {

@@ -307,6 +307,7 @@ function Hero({
   return (
     <View style={styles.hero}>
       <View style={styles.heroTop}>
+        <View style={styles.ddayBlock}>
         <Image source={heartLogo} style={styles.logoImage} contentFit="contain" />
 
       {loadingDate ? (
@@ -327,6 +328,7 @@ function Hero({
           </View>
         </Pressable>
       )}
+        </View>
       </View>
 
       <View style={styles.iconRow}>
@@ -452,17 +454,23 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   logoImage: {
+    position: "absolute",
+    right: "100%",
+    marginRight: 12,
+    top: "50%",
+    marginTop: -23.5,
     width: 86,
     height: 47,
   },
   heroTop: {
-    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    gap: 12,
     width: "100%",
     marginTop: 6,
     marginBottom: 14,
+  },
+  ddayBlock: {
+    alignItems: "center",
+    justifyContent: "center",
   },
   ddayLoading: {
     alignSelf: "center",

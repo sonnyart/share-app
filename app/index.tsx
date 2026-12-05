@@ -306,7 +306,8 @@ function Hero({
 }) {
   return (
     <View style={styles.hero}>
-      <Image source={heartLogo} style={styles.logoImage} contentFit="contain" />
+      <View style={styles.heroTop}>
+        <Image source={heartLogo} style={styles.logoImage} contentFit="contain" />
 
       {loadingDate ? (
         <ActivityIndicator color="#ffffff" style={styles.ddayLoading} />
@@ -326,6 +327,7 @@ function Hero({
           </View>
         </Pressable>
       )}
+      </View>
 
       <View style={styles.iconRow}>
         <IconButton icon="add-circle" onPress={onAddPhoto} />
@@ -450,18 +452,24 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   logoImage: {
-    width: 78,
-    height: 43,
+    width: 86,
+    height: 47,
+  },
+  heroTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 12,
+    width: "100%",
+    marginTop: 6,
+    marginBottom: 14,
   },
   ddayLoading: {
     alignSelf: "center",
     marginVertical: 20,
   },
   ddayWrap: {
-    alignSelf: "center",
     alignItems: "center",
-    marginTop: 6,
-    marginBottom: 14,
   },
   ddayDate: {
     fontSize: 13,

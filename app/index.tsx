@@ -251,31 +251,33 @@ export default function HomeScreen() {
             ) : null}
           </View>
 
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.previewThumbs}>
-            {pendingAssets.map((asset, i) => (
-              <Pressable
-                key={`${asset.uri}-${i}`}
-                onPress={() => setPreviewIndex(i)}
-                style={[
-                  styles.previewThumbWrap,
-                  i === previewIndex && styles.previewThumbWrapActive,
-                ]}>
-                <Image
-                  source={{ uri: asset.uri }}
-                  style={styles.previewThumb}
-                  contentFit="cover"
-                />
-                {i === 0 ? (
-                  <View style={styles.previewThumbMain}>
-                    <Text style={styles.previewThumbMainText}>메인</Text>
+          <View style={styles.previewGridWrap}>
+            <ScrollView contentContainerStyle={styles.previewGrid}>
+              {pendingAssets.map((asset, i) => (
+                <Pressable
+                  key={`${asset.uri}-${i}`}
+                  onPress={() => setPreviewIndex(i)}
+                  style={[
+                    styles.previewGridCell,
+                    i === previewIndex && styles.previewGridCellActive,
+                  ]}>
+                  <Image
+                    source={{ uri: asset.uri }}
+                    style={styles.previewGridImage}
+                    contentFit="cover"
+                  />
+                  <View style={styles.previewGridNum}>
+                    <Text style={styles.previewGridNumText}>{i + 1}</Text>
                   </View>
-                ) : null}
-              </Pressable>
-            ))}
-          </ScrollView>
+                  {i === 0 ? (
+                    <View style={styles.previewGridMain}>
+                      <Text style={styles.previewGridMainText}>메인</Text>
+                    </View>
+                  ) : null}
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
 
           <Text style={styles.previewHint}>
             첫 번째 사진이 메인(커버) 사진이 됩니다
@@ -563,27 +565,50 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "800",
   },
-  previewThumbs: {
-    gap: 8,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+  previewGridWrap: {
+    maxHeight: 220,
+    paddingHorizontal: 12,
   },
-  previewThumbWrap: {
-    width: 64,
-    height: 64,
-    borderRadius: 10,
+  previewGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 4,
+    paddingBottom: 4,
+  },
+  previewGridCell: {
+    width: "31.5%",
+    aspectRatio: 1,
+    borderRadius: 8,
     overflow: "hidden",
     borderWidth: 2,
     borderColor: "transparent",
+    backgroundColor: "#1c1c1e",
   },
-  previewThumbWrapActive: {
+  previewGridCellActive: {
     borderColor: "#ffffff",
   },
-  previewThumb: {
+  previewGridImage: {
     width: "100%",
     height: "100%",
   },
-  previewThumbMain: {
+  previewGridNum: {
+    position: "absolute",
+    top: 4,
+    right: 4,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    paddingHorizontal: 4,
+    backgroundColor: "rgba(0, 0, 0, 0.55)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  previewGridNumText: {
+    color: "#ffffff",
+    fontSize: 10,
+    fontWeight: "800",
+  },
+  previewGridMain: {
     position: "absolute",
     bottom: 0,
     left: 0,
@@ -592,9 +617,9 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     alignItems: "center",
   },
-  previewThumbMainText: {
+  previewGridMainText: {
     color: "#ffffff",
-    fontSize: 9,
+    fontSize: 10,
     fontWeight: "800",
   },
   previewHint: {

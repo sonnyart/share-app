@@ -18,7 +18,8 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { fontFamily, palette } from "@/constants/theme";
+import { palette } from "@/constants/theme";
+import heartLogo from "../assets/images/heart-logo.png";
 import { daysSince, formatKoreanDate, isValidDateStr, todayStr } from "@/lib/dates";
 import { showAlert } from "@/lib/dialog";
 import { groupPhotos, loadPhotos, NO_LOCATION, pickPhotos, uploadPhotoAssets } from "@/lib/photos";
@@ -305,7 +306,7 @@ function Hero({
 }) {
   return (
     <View style={styles.hero}>
-      <Text style={styles.logo}>share</Text>
+      <Image source={heartLogo} style={styles.logoImage} contentFit="contain" />
 
       {loadingDate ? (
         <ActivityIndicator color="#ffffff" style={styles.ddayLoading} />
@@ -448,10 +449,9 @@ const styles = StyleSheet.create({
     paddingBottom: 18,
     paddingHorizontal: 16,
   },
-  logo: {
-    fontFamily: fontFamily.handwriting,
-    fontSize: 40,
-    color: palette.text,
+  logoImage: {
+    width: 78,
+    height: 43,
   },
   ddayLoading: {
     alignSelf: "center",
